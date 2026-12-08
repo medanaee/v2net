@@ -10,6 +10,7 @@ import {
   isSubscriptionGroup,
 } from '../types/config';
 import { parseBatchConfigs } from '../lib/parsers';
+import { extractJsonBlocks } from '../lib/parsers/json';
 import { decodeSubscriptionBody } from '../lib/subscription';
 import {
   extractSubscriptionInfoFromConfigs,
@@ -51,6 +52,10 @@ interface ConfigState {
   lastSelectedId: string | null;
 
   addConfigsFromText: (rawText: string, targetGroupId?: string) => number;
+  addConfigsFromTextOrUrl: (
+    rawText: string,
+    targetGroupId?: string
+  ) => Promise<{ addedConfigs: number; addedGroups: number }>;
   deleteSelectedConfigs: () => void;
   resetSelectedResults: () => void;
   resetResultsForIds: (
@@ -368,6 +373,126 @@ export const useConfigStore = create<ConfigState>()(
         : state.groups,
     }));
     return realConfigs.length;
+  },
+
+  addConfigsFromTextOrUrl: async (rawText: string, targetGroupId?: string) => {
+    const groupId = targetGroupId || get().activeGroupId;
+    let addedConfigs = 0;
+
+    // 1. Add any direct configs (share links + JSON) into current group if it's manual
+    if (!get().isGroupSubscription(groupId)) {
+      addedConfigs = get().addConfigsFromText(rawText, groupId);
+    }
+
+    // 2. Strip JSON blocks and share links so we only inspect standalone http(s) URLs
+    const jsonBlocks = extractJsonBlocks(rawText);
+    let cleaned = '';
+    let cursor = 0;
+    for (const blk of jsonBlocks) {
+      if (blk.start > cursor) {
+        cleaned += rawText.slice(cursor, blk.start) + '\n';
+      }
+      cursor = blk.end;
+    }
+    if (cursor < rawText.length) {
+      cleaned += rawText.slice(cursor);
+    }
+    // Remove share links so query params inside them aren't mistaken for http URLs
+    cleaned = cleaned.replace(/(?:vmess|vless|trojan|ss):\/\/\S+/gi, ' ');
+
+    const urlMatches = cleaned.match(/https?:\/\/[^\s<>"'`]+/gi) || [];
+    const existingUrls = new Set(
+      get()
+        .groups.map((g) => g.subscriptionUrl?.trim().toLowerCase())
+        .filter((u): u is string => !!u)
+    );
+
+    const candidateUrls: string[] = [];
+    const seenUrls = new Set<string>();
+    for (const rawUrl of urlMatches) {
+      const url = rawUrl.replace(/[),.;:!?\]]+$/g, '').trim();
+      if (!url) continue;
+      try {
+        new URL(url);
+      } catch {
+        continue;
+      }
+      const key = url.toLowerCase();
+      if (seenUrls.has(key) || existingUrls.has(key)) continue;
+      seenUrls.add(key);
+      candidateUrls.push(url);
+    }
+
+    if (candidateUrls.length === 0) {
+      return { addedConfigs, addedGroups: 0 };
+    }
+
+    // 3. Validate each candidate URL concurrently; only create a group if it actually has configs
+    const results = await Promise.allSettled(
+      candidateUrls.map(async (url, idx) => {
+        const res = await invoke<{ body: string; userinfo?: string } | string>(
+          'fetch_subscription',
+          { url }
+        );
+        const rawBody = typeof res === 'string' ? res : res.body;
+        const httpUserInfo = typeof res === 'object' ? res.userinfo : undefined;
+
+        const newGroupId = `grp_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`;
+        const text = decodeSubscriptionBody(rawBody);
+        const parsed = parseBatchConfigs(text, newGroupId);
+        const { realConfigs, subscriptionInfo } = extractSubscriptionInfoFromConfigs(
+          parsed,
+          httpUserInfo
+        );
+
+        if (realConfigs.length === 0) {
+          return null;
+        }
+
+        let groupName = 'Subscription';
+        try {
+          const u = new URL(url);
+          const segments = u.pathname.split('/').filter(Boolean);
+          const lastSeg = segments.length > 0 ? decodeURIComponent(segments[segments.length - 1]) : '';
+          if (lastSeg && lastSeg.length <= 28 && !/^[a-f0-9-]{20,}$/i.test(lastSeg)) {
+            groupName = `${u.hostname} (${lastSeg})`;
+          } else {
+            groupName = u.hostname;
+          }
+        } catch {
+          groupName = url.slice(0, 30);
+        }
+
+        const newGroup: Group = {
+          id: newGroupId,
+          name: groupName,
+          createdTime: Date.now() + idx,
+          subscriptionUrl: url,
+          lastUpdated: Date.now(),
+          subscriptionInfo,
+        };
+
+        return { group: newGroup, configs: realConfigs };
+      })
+    );
+
+    const validGroups: Group[] = [];
+    const validConfigs: ConfigItem[] = [];
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value) {
+        validGroups.push(r.value.group);
+        validConfigs.push(...r.value.configs);
+      }
+    }
+
+    if (validGroups.length > 0) {
+      set((state) => ({
+        groups: [...state.groups, ...validGroups],
+        configs: [...state.configs, ...validConfigs],
+      }));
+    }
+
+    return { addedConfigs, addedGroups: validGroups.length };
   },
 
   deleteSelectedConfigs: () => {

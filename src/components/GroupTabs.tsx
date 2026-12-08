@@ -51,7 +51,7 @@ export const GroupTabs: React.FC<GroupTabsProps> = ({ searchQuery, setSearchQuer
     activeTab,
     setActiveTab,
     selectedConfigIds,
-    addConfigsFromText,
+    addConfigsFromTextOrUrl,
     deleteSelectedConfigs,
     resetSelectedResults,
     isGroupSubscription,
@@ -76,15 +76,18 @@ export const GroupTabs: React.FC<GroupTabsProps> = ({ searchQuery, setSearchQuer
   const workingCount = groupConfigs.filter((c) => c.status === 'working').length;
 
   const handlePaste = async () => {
-    if (isSubscription) {
-      showToast(t('subscriptionLocked'));
-      return;
-    }
     try {
       const text = await readText();
-      if (text) {
-        const added = addConfigsFromText(text);
-        showToast(`${added} ${t('configsPastedSuccess')}`);
+      if (!text) return;
+      const { addedConfigs, addedGroups } = await addConfigsFromTextOrUrl(text);
+      if (addedGroups > 0 && addedConfigs > 0) {
+        showToast(`${addedConfigs} ${t('configsPastedSuccess')} • ${addedGroups} ${t('subGroupsAddedSuccess')}`);
+      } else if (addedGroups > 0) {
+        showToast(`${addedGroups} ${t('subGroupsAddedSuccess')}`);
+      } else if (isSubscription) {
+        showToast(t('subscriptionLocked'));
+      } else {
+        showToast(`${addedConfigs} ${t('configsPastedSuccess')}`);
       }
     } catch (err) {
       console.error(err);

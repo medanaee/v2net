@@ -123,16 +123,16 @@ export const App: React.FC = () => {
             return;
           }
 
-          // Outside inputs: paste share-links as configs (must preventDefault before await).
+          // Outside inputs: paste share-links, JSON configs, or subscription URLs (must preventDefault before await).
           const state = useConfigStore.getState();
-          if (state.isSettingsOpen || state.isGroupSubscription()) {
+          if (state.isSettingsOpen) {
             return;
           }
           e.preventDefault();
           try {
             const text = await readText();
             if (text) {
-              state.addConfigsFromText(text);
+              await state.addConfigsFromTextOrUrl(text);
             }
           } catch (err) {
             console.error('Failed to read clipboard', err);

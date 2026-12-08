@@ -171,6 +171,7 @@ const resources = {
       noRoutingRules: 'هنوز قانونی اضافه نشده است.',
       applyReconnectHint: 'برای اعمال تغییرات روی اتصال فعلی، اتصال مجدد انجام می‌شود.',
       refreshSubInfoOnly: 'به‌روزرسانی حجم و زمان باقیمانده',
+      subGroupsAddedSuccess: 'گروه سابسکریپشن جدید اضافه شد',
     },
   },
   en: {
@@ -343,6 +344,7 @@ const resources = {
       noRoutingRules: 'No custom rules added yet.',
       applyReconnectHint: 'Changes apply immediately by reconnecting the active proxy.',
       refreshSubInfoOnly: 'Refresh traffic & remaining days',
+      subGroupsAddedSuccess: 'new subscription group(s) added',
     },
   },
 };
