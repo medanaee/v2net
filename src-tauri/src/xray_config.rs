@@ -422,11 +422,14 @@ pub fn generate_xray_config_batch(targets_with_ports: &[(TestTarget, u16)]) -> V
     })
 }
 
+pub const DEFAULT_TUN_MTU: u16 = 9000;
+
 /// Active proxy config (mixed inbound + optional native Xray TUN like v2rayN SampleTun).
 pub fn generate_xray_config_mixed(
     target: &crate::tester::TestTarget,
     local_port: u16,
     tun_mode: bool,
+    tun_mtu: u16,
     allow_lan: bool,
     custom_rules: &[CustomRoutingRule],
 ) -> Value {
@@ -518,6 +521,11 @@ pub fn generate_xray_config_mixed(
     });
 
     // Match v2rayN working SampleTun (Xray TUN docs recommended fields).
+    let effective_mtu = if tun_mtu == 0 {
+        DEFAULT_TUN_MTU
+    } else {
+        tun_mtu.clamp(576, 65535)
+    };
     let mut inbounds = vec![inbound, api_inbound];
     if tun_mode {
         inbounds.push(json!({
@@ -525,7 +533,7 @@ pub fn generate_xray_config_mixed(
             "protocol": "tun",
             "settings": {
                 "name": "xray_tun",
-                "MTU": 9000,
+                "MTU": effective_mtu,
                 "gateway": ["172.18.0.1/30"],
                 "autoSystemRoutingTable": ["0.0.0.0/0"],
                 "autoOutboundsInterface": "auto",
@@ -746,7 +754,7 @@ mod tests {
 
     #[test]
     fn tun_inbound_matches_v2rayn_sample() {
-        let cfg = generate_xray_config_mixed(&sample_target(), 10900, true, false, &[]);
+        let cfg = generate_xray_config_mixed(&sample_target(), 10900, true, DEFAULT_TUN_MTU, false, &[]);
         let tun = cfg["inbounds"]
             .as_array()
             .unwrap()
@@ -797,7 +805,7 @@ mod tests {
         t.sid = Some("510ab49b8c0745a9".into());
         t.fp = Some("chrome".into());
 
-        let cfg = generate_xray_config_mixed(&t, 10900, false, false, &[]);
+        let cfg = generate_xray_config_mixed(&t, 10900, false, DEFAULT_TUN_MTU, false, &[]);
         let proxy = &cfg["outbounds"][0];
         let stream = &proxy["streamSettings"];
 
@@ -849,7 +857,7 @@ mod tests {
                 enabled: false,
             },
         ];
-        let cfg = generate_xray_config_mixed(&sample_target(), 10900, false, true, &rules);
+        let cfg = generate_xray_config_mixed(&sample_target(), 10900, false, DEFAULT_TUN_MTU, true, &rules);
         assert_eq!(cfg["inbounds"][0]["listen"], "0.0.0.0");
 
         let routing_rules = cfg["routing"]["rules"].as_array().unwrap();
@@ -857,5 +865,27 @@ mod tests {
         assert!(routing_rules.iter().any(|r| r["ip"] == json!(["192.168.1.0/24"]) && r["outboundTag"] == "direct"));
         assert!(routing_rules.iter().any(|r| r["domain"] == json!(["domain:ads.example.com"]) && r["outboundTag"] == "block"));
         assert!(!routing_rules.iter().any(|r| r["domain"] == json!(["domain:disabled.com"])));
+    }
+
+    #[test]
+    fn tun_inbound_uses_custom_mtu() {
+        let cfg = generate_xray_config_mixed(&sample_target(), 10900, true, 1400, false, &[]);
+        let tun = cfg["inbounds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["protocol"] == "tun")
+            .expect("tun inbound");
+        assert_eq!(tun["settings"]["MTU"], 1400);
+
+        // Zero falls back to default MTU
+        let cfg_zero = generate_xray_config_mixed(&sample_target(), 10900, true, 0, false, &[]);
+        let tun_zero = cfg_zero["inbounds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|i| i["protocol"] == "tun")
+            .expect("tun inbound");
+        assert_eq!(tun_zero["settings"]["MTU"], DEFAULT_TUN_MTU);
     }
 }

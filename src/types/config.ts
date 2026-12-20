@@ -107,6 +107,7 @@ export interface AppSettings {
     uploadUrl: string;
   };
   localPort: number;
+  tunMtu: number;
   allowLan: boolean;
   customRouting: CustomRoutingSettings;
   systemProxyMode: 'set' | 'clear' | 'dont_change';

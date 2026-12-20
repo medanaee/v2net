@@ -94,7 +94,8 @@ export const ConnectionBar: React.FC<{ onRequireSudo: (onSubmit: (pwd: string) =
           useConfigStore.getState().tunMode,
           undefined,
           state.settings.allowLan ?? false,
-          state.settings.customRouting?.enabled ? state.settings.customRouting.rules : []
+          state.settings.customRouting?.enabled ? state.settings.customRouting.rules : [],
+          state.settings.tunMtu || 9000
         ).catch(console.error);
       }, 300);
     };
@@ -124,7 +125,8 @@ export const ConnectionBar: React.FC<{ onRequireSudo: (onSubmit: (pwd: string) =
       nextTun,
       sudoPassword,
       settings.allowLan ?? false,
-      settings.customRouting?.enabled ? settings.customRouting.rules : []
+      settings.customRouting?.enabled ? settings.customRouting.rules : [],
+      settings.tunMtu || 9000
     );
   };
 

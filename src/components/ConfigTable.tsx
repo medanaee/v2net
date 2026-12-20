@@ -282,7 +282,8 @@ export const ConfigTable: React.FC<ConfigTableProps> = ({ searchQuery }) => {
         useConfigStore.getState().tunMode,
         undefined,
         settings.allowLan ?? false,
-        settings.customRouting?.enabled ? settings.customRouting.rules : []
+        settings.customRouting?.enabled ? settings.customRouting.rules : [],
+        settings.tunMtu || 9000
       );
     } catch (e) {
       console.error('Failed to connect:', e);

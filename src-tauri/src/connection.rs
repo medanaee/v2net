@@ -506,6 +506,7 @@ async fn write_and_start_xray(
     target: &TestTarget,
     local_port: u16,
     tun_mode: bool,
+    tun_mtu: u16,
     allow_lan: bool,
     custom_rules: &[crate::xray_config::CustomRoutingRule],
     sudo_password: Option<String>,
@@ -518,6 +519,7 @@ async fn write_and_start_xray(
         target,
         local_port,
         tun_mode,
+        tun_mtu,
         allow_lan,
         custom_rules,
     );
@@ -528,9 +530,10 @@ async fn write_and_start_xray(
     )
     .map_err(|e| e.to_string())?;
     println!(
-        "[start_proxy] xray config written to {} (tun={})",
+        "[start_proxy] xray config written to {} (tun={}, mtu={})",
         xray_config_path.display(),
-        tun_mode
+        tun_mode,
+        tun_mtu
     );
 
     if tun_mode {
@@ -625,11 +628,13 @@ pub async fn start_proxy(
     local_port: u16,
     system_proxy_mode: String,
     tun_mode: bool,
+    tun_mtu: Option<u16>,
     allow_lan: Option<bool>,
     custom_rules: Option<Vec<crate::xray_config::CustomRoutingRule>>,
     sudo_password: Option<String>,
 ) -> Result<(), String> {
     let _op = PROXY_OP.lock().await;
+    let tun_mtu = tun_mtu.unwrap_or(crate::xray_config::DEFAULT_TUN_MTU);
     let allow_lan = allow_lan.unwrap_or(false);
     let custom_rules = custom_rules.unwrap_or_default();
 
@@ -665,6 +670,7 @@ pub async fn start_proxy(
                 &target,
                 local_port,
                 true,
+                tun_mtu,
                 allow_lan,
                 &custom_rules,
                 sudo_password.clone(),
@@ -690,6 +696,7 @@ pub async fn start_proxy(
         &target,
         local_port,
         tun_mode,
+        tun_mtu,
         allow_lan,
         &custom_rules,
         sudo_password,

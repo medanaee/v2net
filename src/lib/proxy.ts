@@ -11,7 +11,8 @@ export const startProxyWithConfig = async (
   tunMode: boolean,
   sudoPassword?: string,
   allowLan = false,
-  customRules: CustomRoutingRule[] = []
+  customRules: CustomRoutingRule[] = [],
+  tunMtu = 9000
 ) => {
   const run = () =>
     invoke('start_proxy', {
@@ -53,6 +54,7 @@ export const startProxyWithConfig = async (
       localPort,
       systemProxyMode,
       tunMode,
+      tunMtu,
       allowLan,
       customRules,
       sudoPassword,

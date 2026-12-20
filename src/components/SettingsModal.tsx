@@ -76,7 +76,8 @@ export const SettingsModal: React.FC = () => {
 
   const reconnectIfActive = (
     nextAllowLan: boolean,
-    nextRouting: { enabled: boolean; rules: CustomRoutingRule[] }
+    nextRouting: { enabled: boolean; rules: CustomRoutingRule[] },
+    nextTunMtu: number = settings.tunMtu || 9000
   ) => {
     const activeId = settings.activeConfigId;
     if (!activeId) return;
@@ -89,7 +90,8 @@ export const SettingsModal: React.FC = () => {
       useConfigStore.getState().tunMode,
       undefined,
       nextAllowLan,
-      nextRouting.enabled ? nextRouting.rules : []
+      nextRouting.enabled ? nextRouting.rules : [],
+      nextTunMtu
     ).catch(console.error);
   };
 
@@ -742,6 +744,53 @@ export const SettingsModal: React.FC = () => {
                     max={65535}
                     className="w-28"
                   />
+                </div>
+              </SettingCard>
+
+              <SettingCard className="space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-0.5 flex-1 text-start">
+                    <span className="font-semibold text-xs">{t('tunMtu')}</span>
+                    <p className="text-[11px] text-muted-foreground/70">{t('tunMtuDesc')}</p>
+                  </div>
+                  <SimpleNumberInput
+                    value={settings.tunMtu || 9000}
+                    onChange={(val) => updateSettings({ tunMtu: val })}
+                    onCommit={(val) => {
+                      if (useConfigStore.getState().tunMode) {
+                        reconnectIfActive(settings.allowLan, settings.customRouting, val);
+                      }
+                    }}
+                    min={576}
+                    max={65535}
+                    invalidMessageKey="mtuInvalid"
+                    outOfRangeMessageKey="mtuOutOfRange"
+                    className="w-28"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 flex-wrap pt-1" dir="ltr">
+                  {[1280, 1400, 1500, 9000].map((preset) => {
+                    const active = (settings.tunMtu || 9000) === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => {
+                          updateSettings({ tunMtu: preset });
+                          if (useConfigStore.getState().tunMode) {
+                            reconnectIfActive(settings.allowLan, settings.customRouting, preset);
+                          }
+                        }}
+                        className={`px-2 py-0.5 rounded-md text-[11px] font-mono border transition-colors cursor-pointer ${
+                          active
+                            ? 'border-blue-500 bg-blue-500/15 text-blue-500 font-semibold'
+                            : 'border-border/60 bg-background/50 text-muted-foreground hover:bg-muted hover:text-foreground'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
                 </div>
               </SettingCard>
 

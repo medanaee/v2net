@@ -796,6 +796,7 @@ export const useConfigStore = create<ConfigState>()(
       uploadUrl: 'https://speed.cloudflare.com/__up',
     },
     localPort: 10900,
+    tunMtu: 9000,
     allowLan: false,
     customRouting: {
       enabled: false,
@@ -884,6 +885,7 @@ export const useConfigStore = create<ConfigState>()(
             ...currentState.settings,
             ...(persistedState.settings || {}),
             localPort: persistedState.settings?.localPort || 10900,
+            tunMtu: persistedState.settings?.tunMtu || 9000,
             allowLan: persistedState.settings?.allowLan ?? false,
             customRouting: persistedState.settings?.customRouting ?? {
               enabled: false,

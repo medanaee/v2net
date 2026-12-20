@@ -56,10 +56,9 @@ jobs:
           set -euo pipefail
           mkdir -p src-tauri/bin
 
-          # Xray publishes newest builds as GitHub prereleases; /releases/latest skips them.
-          # Prefer newest prerelease; fall back to newest non-draft if none.
+          # Pick the newest non-draft Xray-core release (whether stable or prerelease).
           XRAY_TAG=$(curl -fsSL "https://api.github.com/repos/XTLS/Xray-core/releases?per_page=20" \
-            | python -c "import sys,json; rels=json.load(sys.stdin); nd=[r for r in rels if not r.get('draft')]; pre=next((r['tag_name'] for r in nd if r.get('prerelease')), None); print(pre or nd[0]['tag_name'])")
+            | python -c "import sys,json; rels=[r for r in json.load(sys.stdin) if not r.get('draft')]; rels.sort(key=lambda r: r.get('published_at') or r.get('created_at') or '', reverse=True); print(rels[0]['tag_name'])")
           echo "Using Xray ${XRAY_TAG}"
 
           if [ "${{ matrix.platform }}" = "ubuntu-22.04" ]; then

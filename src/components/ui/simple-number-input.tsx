@@ -5,16 +5,22 @@ import { cn } from "../../lib/utils";
 interface SimpleNumberInputProps {
   value: number;
   onChange: (value: number) => void;
+  onCommit?: (value: number) => void;
   min?: number;
   max?: number;
+  invalidMessageKey?: string;
+  outOfRangeMessageKey?: string;
   className?: string;
 }
 
 export function SimpleNumberInput({
   value,
   onChange,
+  onCommit,
   min = 0,
   max = 65535,
+  invalidMessageKey = "portInvalid",
+  outOfRangeMessageKey = "portOutOfRange",
   className,
 }: SimpleNumberInputProps) {
   const { t } = useTranslation();
@@ -31,17 +37,17 @@ export function SimpleNumberInput({
 
   const validate = (raw: string): { ok: true; num: number } | { ok: false; message: string } => {
     if (raw.trim() === "") {
-      return { ok: false, message: t("portInvalid") };
+      return { ok: false, message: t(invalidMessageKey) };
     }
     if (!/^\d+$/.test(raw.trim())) {
-      return { ok: false, message: t("portInvalid") };
+      return { ok: false, message: t(invalidMessageKey) };
     }
     const num = Number(raw.trim());
     if (!Number.isFinite(num)) {
-      return { ok: false, message: t("portInvalid") };
+      return { ok: false, message: t(invalidMessageKey) };
     }
     if (num < min || num > max) {
-      return { ok: false, message: t("portOutOfRange", { min, max }) };
+      return { ok: false, message: t(outOfRangeMessageKey, { min, max }) };
     }
     return { ok: true, num };
   };
@@ -69,6 +75,14 @@ export function SimpleNumberInput({
       // revert display to last saved value; do not persist invalid input
       setText(String(value));
       setError(null);
+    } else if (onCommit) {
+      onCommit(result.num);
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.currentTarget.blur();
     }
   };
 
@@ -91,6 +105,7 @@ export function SimpleNumberInput({
             focusedRef.current = true;
           }}
           onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
           className="w-full text-center text-xs font-semibold bg-transparent h-full focus:outline-none text-zinc-900 dark:text-zinc-100 px-2"
         />
       </div>
