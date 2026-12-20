@@ -64,22 +64,16 @@ jobs:
           if [ "${{ matrix.platform }}" = "ubuntu-22.04" ]; then
             curl -fsSL -o Xray-linux-64.zip \
               "https://github.com/XTLS/Xray-core/releases/download/${XRAY_TAG}/Xray-linux-64.zip"
-            unzip -jo Xray-linux-64.zip xray
-            mv xray src-tauri/bin/xray-x86_64-unknown-linux-gnu
+            python -c "import zipfile,shutil; z=zipfile.ZipFile('Xray-linux-64.zip'); shutil.copyfileobj(z.open('xray'), open('src-tauri/bin/xray-x86_64-unknown-linux-gnu','wb'))"
             chmod +x src-tauri/bin/xray-x86_64-unknown-linux-gnu
 
           elif [ "${{ matrix.platform }}" = "windows-latest" ]; then
             curl -fsSL -o Xray-windows-64.zip \
               "https://github.com/XTLS/Xray-core/releases/download/${XRAY_TAG}/Xray-windows-64.zip"
-            unzip -jo Xray-windows-64.zip xray.exe
-            mv xray.exe src-tauri/bin/xray-x86_64-pc-windows-msvc.exe
-            if unzip -l Xray-windows-64.zip | grep -qi 'wintun.dll'; then
-              unzip -jo Xray-windows-64.zip '*wintun.dll'
-              mv wintun.dll src-tauri/bin/wintun.dll
-            else
+            python -c "import zipfile,shutil; z=zipfile.ZipFile('Xray-windows-64.zip'); shutil.copyfileobj(z.open('xray.exe'), open('src-tauri/bin/xray-x86_64-pc-windows-msvc.exe','wb')); wt=next((n for n in z.namelist() if n.lower().endswith('wintun.dll')), None); wt and shutil.copyfileobj(z.open(wt), open('src-tauri/bin/wintun.dll','wb'))"
+            if [ ! -f src-tauri/bin/wintun.dll ]; then
               curl -fsSL -o wintun.zip https://www.wintun.net/builds/wintun-0.14.1.zip
-              unzip -jo wintun.zip 'wintun/bin/amd64/wintun.dll'
-              mv wintun.dll src-tauri/bin/wintun.dll
+              python -c "import zipfile,shutil; z=zipfile.ZipFile('wintun.zip'); shutil.copyfileobj(z.open('wintun/bin/amd64/wintun.dll'), open('src-tauri/bin/wintun.dll','wb'))"
             fi
           fi
 
@@ -88,6 +82,8 @@ jobs:
           # Sanity: print core version when possible
           if [ -x src-tauri/bin/xray-x86_64-unknown-linux-gnu ]; then
             src-tauri/bin/xray-x86_64-unknown-linux-gnu version || true
+          elif [ -f src-tauri/bin/xray-x86_64-pc-windows-msvc.exe ]; then
+            src-tauri/bin/xray-x86_64-pc-windows-msvc.exe version || true
           fi
 
       - name: Install Node.js
